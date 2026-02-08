@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/**
+ * @title TheFirstToo
+ * @dev A decentralized task and bounty registry on Base.
+ */
+contract BaseToo {
+    struct Task {
+        address creator;
+        string description;
+        uint256 bounty;
+        bool isCompleted;
+        address worker;
+    }
+
+    Task[] public tasks;
+    
+    event TaskCreated(uint256 indexed taskId, address creator, string description, uint256 bounty);
+    event TaskCompleted(uint256 indexed taskId, address worker);
+
+    /**
+     * @notice Create a "Too" (Task) with an optional ETH bounty.
+     */
+    function createToo(string memory _description) external payable {
+        tasks.push(Task({
+            creator: msg.sender,
+            description: _description,
+            bounty: msg.value,
+            isCompleted: false,
+            worker: address(0)
+        }));
+
+        emit TaskCreated(tasks.length - 1, msg.sender, _description, msg.value);
+    }
+
+    /**
+     * @notice Mark a task as complete. Only the creator can verify and release funds.
+     */
+    function completeToo(uint256 _taskId, address _worker) external {
+        Task storage task = tasks[_taskId];
+        require(msg.sender == task.creator, "Only creator can complete this task");
+        require(!task.isCompleted, "Task already finished");
+
+        task.isCompleted = true;
+        task.worker = _worker;
+
+        if (task.bounty > 0) {
+            payable(_worker).transfer(task.bounty);
+        }
+
+        emit TaskCompleted(_taskId, _worker);
+    }
+
+    function getTaskCount() public view returns (uint256) {
+        return tasks.length;
+    }
+}
